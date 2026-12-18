@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cloud Image Moderation</title>
+  <style>
+    :root { --ink:#172033; --muted:#64748b; --line:#e2e8f0; --brand:#4f46e5; --bg:#f5f7fb; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Arial, sans-serif; background:var(--bg); color:var(--ink); }
+    header { padding:22px 7%; background:#fff; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:16px; }
+    header strong { font-size:19px; } header span { color:var(--muted); font-size:13px; }
+    main { max-width:960px; margin:42px auto; padding:0 18px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:26px; box-shadow:0 8px 28px #1720330a; }
+    h1 { margin:0 0 8px; font-size:27px; } h2 { margin:0 0 16px; font-size:20px; }
+    p { color:var(--muted); line-height:1.55; }
+    .auth-wrap { max-width:430px; margin:0 auto; }
+    label { display:block; font-weight:600; font-size:13px; margin:15px 0 7px; }
+    input[type=email], input[type=password], input[type=text] { width:100%; padding:12px; border:1px solid #cbd5e1; border-radius:9px; font-size:15px; }
+    button { border:0; border-radius:9px; background:var(--brand); color:white; padding:12px 17px; font-weight:700; cursor:pointer; }
+    button.secondary { background:#eef2ff; color:#3730a3; }
+    button:disabled { opacity:.6; cursor:wait; }
+    .wide { width:100%; margin-top:18px; }
+    .switch { text-align:center; margin-top:18px; font-size:14px; }
+    a { color:var(--brand); cursor:pointer; font-weight:700; }
+    .hidden { display:none !important; }
+    .topline { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+    .upload-box { margin-top:22px; border:2px dashed #c7d2fe; background:#f8faff; padding:26px; border-radius:13px; text-align:center; }
+    input[type=file] { max-width:100%; margin:12px auto; }
+    .notice { padding:12px 14px; border-radius:9px; margin:15px 0; font-size:14px; }
+    .error { color:#991b1b; background:#fef2f2; } .success { color:#166534; background:#f0fdf4; }
+    .result { margin-top:20px; padding:18px; background:#f8fafc; border:1px solid var(--line); border-radius:12px; }
+    .result p { margin:7px 0; } .pill { display:inline-block; padding:5px 10px; border-radius:20px; background:#e0e7ff; color:#3730a3; font-size:12px; font-weight:700; }
+    footer { text-align:center; color:var(--muted); font-size:12px; padding:30px; }
+    @media(max-width:600px) { header { padding:18px; } .card { padding:20px; } main { margin:24px auto; } }
+  </style>
+</head>
+<body>
+<header>
+  <div><strong>☁ Cloud Image Moderation</strong><br><span>Automated image safety screening</span></div>
+  <span>Student project starter</span>
+</header>
+<main>
+  <section id="authPanel" class="auth-wrap card">
+    <div id="registerBox">
+      <h1>Create account</h1><p>Register to upload an image for automated moderation.</p>
+      <div id="registerMsg"></div>
+      <form id="registerForm">
+        <label for="regName">Full name</label><input id="regName" type="text" required maxlength="80" placeholder="Your name">
+        <label for="regEmail">Email</label><input id="regEmail" type="email" required placeholder="you@example.com">
+        <label for="regPassword">Password</label><input id="regPassword" type="password" required minlength="8" placeholder="At least 8 characters">
+        <button class="wide" type="submit">Register</button>
+      </form>
+      <div class="switch">Already registered? <a id="showLogin">Login</a></div>
+    </div>
+    <div id="loginBox" class="hidden">
+      <h1>Welcome back</h1><p>Login to continue to your moderation dashboard.</p>
+      <div id="loginMsg"></div>
+      <form id="loginForm">
+        <label for="loginEmail">Email</label><input id="loginEmail" type="email" required>
+        <label for="loginPassword">Password</label><input id="loginPassword" type="password" required>
+        <button class="wide" type="submit">Login</button>
+      </form>
+      <div class="switch">New here? <a id="showRegister">Create an account</a></div>
+    </div>
+  </section>
+
+  <section id="dashboard" class="card hidden">
+    <div class="topline"><div><h1>Moderation dashboard</h1><p id="welcomeText">Upload an image to start.</p></div><button id="logoutBtn" class="secondary">Logout</button></div>
+    <div class="upload-box">
+      <h2>Upload image</h2>
+      <p>Supported formats: JPG, JPEG, PNG, WEBP. Maximum size: 5 MB.</p>
+      <form id="uploadForm">
+        <input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp" required>
+        <br><button id="scanBtn" type="submit">Upload and moderate</button>
+      </form>
+    </div>
+    <div id="uploadMsg"></div>
+    <div id="resultBox" class="result hidden" aria-live="polite"></div>
+  </section>
+</main>
+<footer>Cloud Image Moderation Pipeline · Demo project</footer>
+<script>
+  const $ = id => document.getElementById(id);
+  async function request(url, options={}) {
+    const response = await fetch(url, options);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Request failed");
+    return data;
+  }
+  function message(target, text, type="error") {
+    $(target).innerHTML = `<div class="notice ${type}"></div>`;
+    $(target).firstChild.textContent = text;
+  }
+  function showAuth(which) {
+    $("authPanel").classList.remove("hidden"); $("dashboard").classList.add("hidden");
+    $("registerBox").classList.toggle("hidden", which !== "register");
+    $("loginBox").classList.toggle("hidden", which !== "login");
+  }
+  function showDashboard(user) {
+    $("authPanel").classList.add("hidden"); $("dashboard").classList.remove("hidden");
+    $("welcomeText").textContent = `Signed in as ${user.name} (${user.email}).`;
+  }
+  $("showLogin").onclick = () => showAuth("login");
+  $("showRegister").onclick = () => showAuth("register");
+
+  $("registerForm").onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const data = await request("/api/register", {method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name:$("regName").value, email:$("regEmail").value, password:$("regPassword").value})});
+      showDashboard(data.user);
+    } catch(err) { message("registerMsg", err.message); }
+  };
+  $("loginForm").onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const data = await request("/api/login", {method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({email:$("loginEmail").value, password:$("loginPassword").value})});
+      showDashboard(data.user);
+    } catch(err) { message("loginMsg", err.message); }
+  };
+  $("logoutBtn").onclick = async () => {
+    await request("/api/logout", {method:"POST"}); $("resultBox").classList.add("hidden"); showAuth("login");
+  };
+  $("uploadForm").onsubmit = async e => {
+    e.preventDefault();
+    const file = $("imageFile").files[0]; if (!file) return;
+    const form = new FormData(); form.append("image", file);
+    $("scanBtn").disabled = true; $("scanBtn").textContent = "Checking...";
+    $("uploadMsg").innerHTML = ""; $("resultBox").classList.add("hidden");
+    try {
+      const data = await request("/api/moderate", {method:"POST", body:form});
+      const result = $("resultBox"); result.classList.remove("hidden");
+      result.innerHTML = `<h2>Moderation result</h2><p><span class="pill"></span></p><p class="details"></p><p class="config"></p>`;
+      result.querySelector(".pill").textContent = data.status;
+      result.querySelector(".details").textContent = data.summary;
+      result.querySelector(".config").textContent = data.provider_message || "";
+      const scores = document.createElement("p");
+      scores.textContent = data.scores ? "Cloud SafeSearch scores: " + Object.entries(data.scores).map(([k,v])=>`${k}: ${v}`).join(" · ") : "";
+      result.appendChild(scores);
+      message("uploadMsg", "Image processed successfully.", "success");
+    } catch(err) { message("uploadMsg", err.message); }
+    finally { $("scanBtn").disabled = false; $("scanBtn").textContent = "Upload and moderate"; }
+  };
+  (async () => {
+    try { const data = await request("/api/me"); showDashboard(data.user); }
+    catch { showAuth("register"); }
+  })();
+</script>
+</body>
+</html>
